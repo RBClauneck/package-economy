@@ -93,6 +93,12 @@ local function isLockLive(lock: Lock?): boolean
 	return lock ~= nil and (os.time() - lock.heartbeat) < Constants.SESSION_LOCK_EXPIRE
 end
 
+-- True when `lock` belongs to a different server that is still alive, i.e.
+-- this server must not take, overwrite, or clear it.
+local function isHeldByAnotherServer(lock: Lock?): boolean
+	return lock ~= nil and lock.jobId ~= SERVER_ID and isLockLive(lock)
+end
+
 local function ownLock(): Lock
 	return { jobId = SERVER_ID, placeId = game.PlaceId, heartbeat = os.time() }
 end
@@ -179,7 +185,7 @@ function ProfileStore.loadAsync(userId: number): Profile?
 
 				-- Refuse to take a lock another live server still owns; return
 				-- the record untouched so we can detect the contention below.
-				if current.lock ~= nil and current.lock.jobId ~= SERVER_ID and isLockLive(current.lock) then
+				if isHeldByAnotherServer(current.lock) then
 					return current
 				end
 
@@ -219,7 +225,7 @@ function ProfileStore.save(profile: Profile): boolean
 	local ok, record = withRetry("save(" .. profile.key .. ")", function()
 		local updated = store:UpdateAsync(profile.key, function(old: Record?): Record?
 			local current: Record = old or { data = profile.data, lock = nil }
-			if current.lock ~= nil and current.lock.jobId ~= SERVER_ID and isLockLive(current.lock) then
+			if isHeldByAnotherServer(current.lock) then
 				return nil -- lock lost to a live server; abort this save
 			end
 			current.data = profile.data
@@ -249,7 +255,7 @@ function ProfileStore.release(userId: number)
 	withRetry("release(" .. profile.key .. ")", function()
 		store:UpdateAsync(profile.key, function(old: Record?): Record?
 			local current: Record = old or { data = profile.data, lock = nil }
-			if current.lock ~= nil and current.lock.jobId ~= SERVER_ID and isLockLive(current.lock) then
+			if isHeldByAnotherServer(current.lock) then
 				return nil -- not ours anymore; leave it for the owner
 			end
 			current.data = profile.data
