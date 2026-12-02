@@ -57,7 +57,7 @@ end
 
 -- Registers a custom currency. Must be called at boot, before any profile
 -- loads. Also register the same currency on the client so the UI can label
--- it (see wiki/API.md).
+-- it (see wiki/information/api.md).
 function EconomyProvider.registerCurrency(options: CustomCurrencyOptions): CurrencyDefinition
 	return CurrencyConfig.register(options)
 end
