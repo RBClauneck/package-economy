@@ -1,6 +1,6 @@
 # Wally manifest
 
-**Status:** in progress
+**Status:** done
 
 ## Goal
 
@@ -26,9 +26,9 @@ is described and versioned the same way as the identity package.
 
 | # | Title | Scope | Branch | Files / areas | PR |
 |---|---|---|---|---|---|
-| 1 | Task record | Write this record before any work | `plan/wally-manifest` | `.agents/memory/tasks/wally-manifest.md` |  |
-| 2 | Wally manifest | Add `wally.toml` modelled on package-identity's | `build/wally-manifest` | `wally.toml`, `INDEX.md` |  |
-| 3 | Release 0.1.0 | Changelog, log index, and closing this record | `release/0.1.0` | `wiki/logs/0/1/0/CHANGELOG.md`, `wiki/logs/INDEX.md`, `INDEX.md`, `.agents/memory/tasks/wally-manifest.md` |  |
+| 1 | Task record | Write this record before any work | `plan/wally-manifest` | `.agents/memory/tasks/wally-manifest.md` | #14 |
+| 2 | Wally manifest | Add `wally.toml` modelled on package-identity's | `build/wally-manifest` | `wally.toml`, `INDEX.md` | #15 |
+| 3 | Release 0.1.0 | Changelog, log index, and closing this record | `release/0.1.0` | `wiki/logs/0/1/0/CHANGELOG.md`, `wiki/logs/INDEX.md`, `INDEX.md`, `.agents/memory/tasks/wally-manifest.md` | this pull request |
 
 ## Progress
 
@@ -44,3 +44,10 @@ is described and versioned the same way as the identity package.
   and the public Wally registry, plus its row in `INDEX.md`.
 - Left: the release.
 - Next task depends on: the version `0.1.0` set here, which the release logs.
+
+### Task 3 — release/0.1.0
+
+- Landed: `wiki/logs/0/1/0/CHANGELOG.md`, `wiki/logs/INDEX.md`, the matching `INDEX.md` rows,
+  the PR column above, and this closing entry.
+- Left: nothing. No git tag was created.
+- Record closed.
