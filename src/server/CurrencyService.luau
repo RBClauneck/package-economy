@@ -1,7 +1,7 @@
 --!strict
--- CurrencyService is the core server-side economy API. Other server modules
--- (Market, Trading, Rewards) call into it to mutate player balances. It is
--- the ONLY place balances are written.
+-- CurrencyService is the core server-side balance service. Other server
+-- modules (Market, Trading, Rewards) reach it through the public EconomyAPI
+-- module to mutate player balances. It is the ONLY place balances are written.
 --
 -- Data flow (per the economy-core ladder):
 --   1. Validate the argument (Validation module).
