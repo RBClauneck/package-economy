@@ -60,3 +60,9 @@ rules, so every package is mapped, documented, and structured the same way.
   `EconomyProvider` (needs the owner's approval to edit).
 - Next task depends on: the new paths `src/server/EconomyAPI.luau` and `.agents/memory/decisions/code-audit.md`,
   which the index lists.
+
+### Task 4 — docs/agents-guide
+
+- Added at the owner's request after this record was written; the task list above is updated at release.
+- Landed: `AGENTS.md` rewritten to describe only this package: what it is, its layout, its central API, and its own coding standards. Generic Git, commit, and indexing rules that come from outside this repository are gone.
+- Next task depends on: `AGENTS.md` pointing at `.agents/index/root-index.md`, which the index task creates.

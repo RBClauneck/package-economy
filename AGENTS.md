@@ -1,44 +1,33 @@
-# RBClauneck Economy Library - AI Agents
+# RBClauneck Economy — Agent Guide
 
-This repository contains the core internal **economy** library for RBClauneck: a
-secure, exploit-proof, server-authoritative currency system shared across every
-RBClauneck place. Trusted server modules (Market, Trading, Rewards) mutate balances
-through a single entry point (`EconomyProvider`); the client is strictly read-only
-and never computes a balance. All AI agents working on this project MUST strictly
-adhere to the rules defined in this document.
+This file covers this repository only. It describes this package and nothing outside it.
 
-## Strict Rules
+## What this package is
 
-- Agents must ask for the user's approval before editing `AGENTS.md`.
-- Never work directly on the `master` or `main` branch.
-- Always verify that your current task aligns with the active branch. If it does
-  not, create a new branch. Do not create a new branch when you are continuing
-  existing work on the appropriate branch.
+This repository is the RBClauneck Economy library: a server-authoritative currency system. Trusted server modules change balances through one entry point; the client only displays the wallet the server replicates to it.
 
-This root `AGENTS.md` must remain universally applicable to the entire repository.
-If you conceptualize an instruction that is specific to a certain context and not
-universally applicable, place it under `.agents/{type}/{name}.md` instead of
-bloating this file.
+## Layout
 
-## Git & Commit Conventions
+| Path | What lives there |
+|---|---|
+| `src/server/` | Server-authoritative logic, including the central API module |
+| `src/client/` | Read-only client: observes replicated state and drives the UI |
+| `src/shared/` | Server/client contract: types, constants, configuration, remote names |
+| `wiki/information/` | Human documentation for this package |
+| `wiki/logs/` | Release notes, one folder per version |
+| `.agents/index/` | Every index of this repository, starting at `root-index.md` |
+| `.agents/memory/` | Task records and decisions for this repository |
 
-- **Branch Naming (STRICT):** Must follow `{type}/{primary-noun}` or
-  `{type}/{primary-noun}-{secondary-noun}` (e.g. `feat/wallet`,
-  `fix/overflow-guard`). Do not use verbs, Jira ids, or a `claude/` prefix.
-  Allowed types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`,
-  `build`, `ci`, `chore`, `revert`.
-- **Commits:** Follow the Conventional Commits specification. Keep messages plain:
-  no links, no session links, and do not reference pull requests or issues with `#`.
-  Always review the diff before committing.
-- **Pull Requests:** Ask the user for permission before opening a PR.
+Start at [`.agents/index/root-index.md`](.agents/index/root-index.md) to find any file in this
+repository. Installation is in [`wiki/information/installation.md`](wiki/information/installation.md).
 
-## Repository Map
+## Central API
 
-The full, file-by-file map of this repository lives in [INDEX.md](INDEX.md). Keep it
-accurate: whenever files or directories are added, removed, or restructured, update
-`INDEX.md` in the same change.
+`EconomyAPI` ([`src/server/EconomyAPI.luau`](src/server/EconomyAPI.luau)) is the single public entry point of this package. Server-side
+consumers require it and nothing else; extend it rather than reaching into the modules behind it.
+Its methods are documented in [`wiki/information/api.md`](wiki/information/api.md).
 
-## Coding Standards & Code Generation
+## Coding Standards
 
 When instructed to create, modify, or refactor code, agents MUST follow these
 principles:
@@ -46,13 +35,13 @@ principles:
 - **Strict Luau Typing:** Every `.luau` file MUST begin with `--!strict`. Explicitly
   declare types for variables, function parameters, return values, and exported
   module tables.
-- **Single Entry Point:** `EconomyProvider` (`src/server/EconomyProvider.luau`) is
+- **Single Entry Point:** `EconomyAPI` (`src/server/EconomyAPI.luau`) is
   the ONLY module trusted server callers require. Consumers must never reach into
   `CurrencyService`, `ProfileStore`, `Replication`, or `Validation` directly —
   extend the facade rather than bypassing it.
 - **Structural Placement (Client-Server separation):** Before writing any code,
   verify its correct location:
-  - `src/server/` — authoritative logic: `EconomyProvider` (the facade),
+  - `src/server/` — authoritative logic: `EconomyAPI` (the central API; `EconomyProvider` only forwards to it),
     `CurrencyService` (core `addMoney`/`minusMoney`/`getBalance` mutations), the
     session-locked `ProfileStore` (in-house DataStore wrapper), `Replication`
     (server→client wallet sync over `WalletSyncEvent`), `Validation`, and the
@@ -64,7 +53,7 @@ principles:
     RemoteEvent names, timings), and `CurrencyConfig` (the currency registry). No
     authoritative logic or secrets live here; it replicates to clients.
 - **Server-Authoritative Mutations:** All balance changes happen on the server via
-  `EconomyProvider.addMoney` / `EconomyProvider.minusMoney`. The client submits
+  `EconomyAPI.addMoney` / `EconomyAPI.minusMoney`. The client submits
   nothing that mutates money; it only observes the wallet replicated over
   `WalletSyncEvent`.
 - **Read-Only Client (ZERO TRUST):** Never trust the client. It exists solely to
@@ -87,10 +76,3 @@ principles:
 - **Non-Blocking Critical Paths:** Do not yield (e.g. `task.wait()`) inside a
   mutation or a tight loop unless explicitly wrapping a Roblox DataStore or
   HttpService asynchronous call.
-
-## Suggesting New Content
-
-While working, if you discover a useful idea, rule, or skill that could improve
-`AGENTS.md`, do not apply the change immediately. Instead, upon finishing your
-current task, suggest the addition to the user and allow them to decide whether to
-integrate it.
