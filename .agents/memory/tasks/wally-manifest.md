@@ -37,3 +37,10 @@ is described and versioned the same way as the identity package.
 - Landed: this record, written before any of the work.
 - Left: every other task.
 - Next task depends on: nothing beyond this record.
+
+### Task 2 — build/wally-manifest
+
+- Landed: `wally.toml` with name `rbclauneck/rbeconomy`, version `0.1.0`, license `MIT`, realm `shared`,
+  and the public Wally registry, plus its row in `INDEX.md`.
+- Left: the release.
+- Next task depends on: the version `0.1.0` set here, which the release logs.
