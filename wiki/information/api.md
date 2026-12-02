@@ -24,7 +24,7 @@ The economy is a **server-authoritative** currency system with a strictly
             │  addMoney / minusMoney / getBalance / canAfford
             ▼
    ┌──────────────────────┐  delegates   ┌──────────────────────┐      writes balances        ┌─────────────────┐
-   │   EconomyProvider     │ ───────────▶ │   CurrencyService     │ ──────────────────────────▶ │  in-memory      │
+   │   EconomyAPI          │ ───────────▶ │   CurrencyService     │ ──────────────────────────▶ │  in-memory      │
    │  (single entry point) │              │  (server core API)    │                              │  Wallet (Profile)│
    └──────────────────────┘              └──────────┬───────────┘                              └────────┬────────┘
                                                      │ validate (Validation)                             │ auto-save / BindToClose
@@ -45,11 +45,14 @@ The economy is a **server-authoritative** currency system with a strictly
 
 **Golden rules for consumers**
 
-1. **`EconomyProvider` (`src/server/EconomyProvider.luau`) is the only file
+1. **`EconomyAPI` (`src/server/EconomyAPI.luau`) is the only file
    trusted server modules require.** It is a thin facade over `CurrencyService`
    and `CurrencyConfig`; treat those (and `ProfileStore`, `Replication`,
-   `Validation`) as internals you never require directly.
-2. **All balance mutations happen on the server**, only through `EconomyProvider`.
+   `Validation`) as internals you never require directly. The former entry
+   module, `EconomyProvider`, is kept as a thin forwarder that returns
+   `EconomyAPI`, so existing requires keep working; new code should require
+   `EconomyAPI`.
+2. **All balance mutations happen on the server**, only through `EconomyAPI`.
 3. **The client is read-only.** It observes state via `WalletController`; it
    never requests mutations. The only client→server message is a no-argument
    "resend my snapshot" request, answered purely from server state.
@@ -70,7 +73,7 @@ always at `ReplicatedStorage.EconomyShared`:
 | Source folder | Runtime location | Notes |
 | :--- | :--- | :--- |
 | `src/shared` | `ReplicatedStorage.EconomyShared` | Constants, Types, CurrencyConfig (server **and** client read this) |
-| `src/server` | `ServerScriptService.Server` | Bootstrap + `EconomyProvider` (the entry point) + its internals |
+| `src/server` | `ServerScriptService.Server` | Bootstrap + `EconomyAPI` (the entry point) + its internals |
 | `src/client` | `StarterPlayer.StarterPlayerScripts.Client` | Bootstrap + read-only UI |
 
 > **Vendoring as `packages/economy`:** when you integrate this repo as a
@@ -90,22 +93,31 @@ local EconomyShared = ReplicatedStorage:WaitForChild("EconomyShared") -- client
 
 ---
 
-## 3. Server API — `EconomyProvider`
+## 3. Server API — `EconomyAPI`
 
-`EconomyProvider` (`src/server/EconomyProvider.luau`) is the **only** file
-trusted server modules require. It is a thin facade over `CurrencyService`
+`EconomyAPI` (`src/server/EconomyAPI.luau`) is the package's central API module
+and the **only** file trusted server modules and other packages require. It is a thin facade over `CurrencyService`
 and `CurrencyConfig` — those, plus `ProfileStore`, `Replication`, and
 `Validation`, are internal implementation detail you never require directly.
 
 ```lua
-local EconomyProvider = require(ServerScriptService.Server.EconomyProvider)
+local EconomyAPI = require(ServerScriptService.Server.EconomyAPI)
 ```
 
 > Replace `ServerScriptService.Server` with wherever you mapped `src/server`.
 
+> **Migrating from `EconomyProvider`:** `src/server/EconomyProvider.luau` now
+> only does `return require(script.Parent:WaitForChild("EconomyAPI"))`, so
+> `require(...EconomyProvider)` returns the very same table. Switch requires to
+> `EconomyAPI` at your convenience.
+
+`EconomyAPI` also re-exports the types its signatures use, so consumers can
+write `EconomyAPI.MutationResult`, `EconomyAPI.Wallet`, `EconomyAPI.CurrencyId`,
+`EconomyAPI.CurrencyDefinition` and `EconomyAPI.CustomCurrencyOptions`.
+
 All mutating calls return a `MutationResult` (see [§7](#7-types)).
 
-### `EconomyProvider.addMoney(userId, currency, amount) → MutationResult`
+### `EconomyAPI.addMoney(userId, currency, amount) → MutationResult`
 
 Adds `amount` of `currency` to the player. Validated against overflow and the
 currency ceiling. Safe for any trusted server caller.
@@ -117,7 +129,7 @@ currency ceiling. Safe for any trusted server caller.
 | `amount` | `number` | Non-negative integer to add. |
 
 ```lua
-local result = EconomyProvider.addMoney(player.UserId, "gold", 50)
+local result = EconomyAPI.addMoney(player.UserId, "gold", 50)
 if result.ok then
     print("New gold balance:", result.balance)
 else
@@ -125,36 +137,36 @@ else
 end
 ```
 
-### `EconomyProvider.minusMoney(userId, currency, amount) → MutationResult`
+### `EconomyAPI.minusMoney(userId, currency, amount) → MutationResult`
 
 Removes `amount` of `currency`. **Fails without mutating** when the player
 lacks sufficient funds (`reason = "insufficient funds"`). Same params as
 `addMoney`.
 
 ```lua
-local result = EconomyProvider.minusMoney(player.UserId, "coin", 10)
+local result = EconomyAPI.minusMoney(player.UserId, "coin", 10)
 if not result.ok then
     -- e.g. "insufficient funds", "no active session for player"
     warn(result.reason)
 end
 ```
 
-### `EconomyProvider.getBalance(userId, currency) → number?`
+### `EconomyAPI.getBalance(userId, currency) → number?`
 
 Reads a single balance. Returns `nil` if the player has no active session or
 the currency is unknown.
 
 ```lua
-local gold = EconomyProvider.getBalance(player.UserId, "gold") or 0
+local gold = EconomyAPI.getBalance(player.UserId, "gold") or 0
 ```
 
-### `EconomyProvider.getWallet(userId) → Wallet?`
+### `EconomyAPI.getWallet(userId) → Wallet?`
 
 Returns the player's whole wallet (`{ [CurrencyId]: number }`), or `nil` if
 they have no active session.
 
 ```lua
-local wallet = EconomyProvider.getWallet(player.UserId)
+local wallet = EconomyAPI.getWallet(player.UserId)
 if wallet then
     for currency, balance in wallet do
         print(currency, balance)
@@ -162,36 +174,36 @@ if wallet then
 end
 ```
 
-### `EconomyProvider.canAfford(userId, currency, amount) → boolean`
+### `EconomyAPI.canAfford(userId, currency, amount) → boolean`
 
 Convenience guard for purchase flows: `true` only when the player can afford
 `amount`. **Not atomic** — still rely on `minusMoney`'s result as the source of
 truth (it re-checks atomically).
 
 ```lua
-if EconomyProvider.canAfford(player.UserId, "gold", price) then
-    local result = EconomyProvider.minusMoney(player.UserId, "gold", price)
+if EconomyAPI.canAfford(player.UserId, "gold", price) then
+    local result = EconomyAPI.minusMoney(player.UserId, "gold", price)
     if result.ok then grantItem() end
 end
 ```
 
-### `EconomyProvider.registerCurrency(options) → CurrencyDefinition`
+### `EconomyAPI.registerCurrency(options) → CurrencyDefinition`
 
 Server-side convenience proxy for `CurrencyConfig.register` (see
 [§4](#4-shared-api--currencyconfig)) — call this instead of reaching into
-`src/shared` from a server script. The client has no `EconomyProvider`; it
+`src/shared` from a server script. The client has no `EconomyAPI`; it
 still registers custom currencies through `CurrencyConfig` directly.
 
-### `EconomyProvider.getCurrencyDefinition(id)` / `EconomyProvider.getAllCurrencies()`
+### `EconomyAPI.getCurrencyDefinition(id)` / `EconomyAPI.currencyExists(id)` / `EconomyAPI.getAllCurrencies()`
 
-Server-side convenience proxies for `CurrencyConfig.get` / `CurrencyConfig.all`
+Server-side convenience proxies for `CurrencyConfig.get` / `CurrencyConfig.exists` / `CurrencyConfig.all`
 (see [§4](#4-shared-api--currencyconfig)).
 
 ### Session lifecycle (handled by the library bootstrap)
 
 You normally do **not** call these — the library's `src/server` bootstrap wires
 them into `Players.PlayerAdded` / `PlayerRemoving`. Documented for completeness;
-not exposed through `EconomyProvider` since consumers never call them directly:
+not exposed through `EconomyAPI` since consumers never call them directly:
 
 | Function | Purpose |
 | :--- | :--- |
@@ -496,7 +508,7 @@ If `loadAsync` returns `nil`, the bootstrap kicks the player with:
    and the read-only UI automatically.
 4. **Register custom currencies at boot** (before profiles load), on both server
    and client, via `CurrencyConfig.register(...)`.
-5. **Mutate balances only through `CurrencyService`** from trusted server
+5. **Mutate balances only through `EconomyAPI`** from trusted server
    modules; **read on the client only through `WalletController`**.
 
 ### 10.1 Rojo `default.project.json` (copy-paste)
@@ -627,7 +639,7 @@ With this in place, the require paths used throughout this document resolve as:
 
 | Module | Require path in your code |
 | :--- | :--- |
-| `EconomyProvider` | `ServerScriptService.EconomyServer.EconomyProvider` |
+| `EconomyAPI` | `ServerScriptService.EconomyServer.EconomyAPI` |
 | `CurrencyConfig` | `ReplicatedStorage.EconomyShared.CurrencyConfig` |
 | `Types` / `Constants` | `ReplicatedStorage.EconomyShared.{Types,Constants}` |
 | `WalletController` | `StarterPlayer.StarterPlayerScripts.EconomyClient.WalletController` |
@@ -641,10 +653,10 @@ With this in place, the require paths used throughout this document resolve as:
 ```lua
 -- ── Server: a shop module ────────────────────────────────────────────────
 local ServerScriptService = game:GetService("ServerScriptService")
-local EconomyProvider = require(ServerScriptService.Server.EconomyProvider)
+local EconomyAPI = require(ServerScriptService.Server.EconomyAPI)
 
 local function buy(player: Player, itemPrice: number)
-    local result = EconomyProvider.minusMoney(player.UserId, "gold", itemPrice)
+    local result = EconomyAPI.minusMoney(player.UserId, "gold", itemPrice)
     if result.ok then
         grantItem(player)
         return true
@@ -672,14 +684,15 @@ end)
 
 | I want to... | Use | Side |
 | :--- | :--- | :--- |
-| Give a player currency | `EconomyProvider.addMoney(userId, id, amount)` | Server |
-| Charge a player | `EconomyProvider.minusMoney(userId, id, amount)` | Server |
-| Check a server-side balance | `EconomyProvider.getBalance(userId, id)` | Server |
-| Get a player's full wallet | `EconomyProvider.getWallet(userId)` | Server |
-| Pre-check affordability | `EconomyProvider.canAfford(userId, id, amount)` | Server |
-| Add a new currency type (server) | `EconomyProvider.registerCurrency({ id = ... })` (at boot) | Server |
+| Give a player currency | `EconomyAPI.addMoney(userId, id, amount)` | Server |
+| Charge a player | `EconomyAPI.minusMoney(userId, id, amount)` | Server |
+| Check a server-side balance | `EconomyAPI.getBalance(userId, id)` | Server |
+| Get a player's full wallet | `EconomyAPI.getWallet(userId)` | Server |
+| Pre-check affordability | `EconomyAPI.canAfford(userId, id, amount)` | Server |
+| Add a new currency type (server) | `EconomyAPI.registerCurrency({ id = ... })` (at boot) | Server |
 | Add a new currency type (client) | `CurrencyConfig.register({ id = ... })` (at boot) | Client |
-| List all currencies | `CurrencyConfig.all()` (or `EconomyProvider.getAllCurrencies()` server-side) | Both |
-| Look up a currency's definition | `CurrencyConfig.get(id)` (or `EconomyProvider.getCurrencyDefinition(id)` server-side) | Both |
+| List all currencies | `CurrencyConfig.all()` (or `EconomyAPI.getAllCurrencies()` server-side) | Both |
+| Look up a currency's definition | `CurrencyConfig.get(id)` (or `EconomyAPI.getCurrencyDefinition(id)` server-side) | Both |
+| Check a currency id is registered | `CurrencyConfig.exists(id)` (or `EconomyAPI.currencyExists(id)` server-side) | Both |
 | Read a balance for UI | `WalletController.getBalance(id)` | Client |
 | React to balance changes | `WalletController.onChanged(fn)` | Client |
