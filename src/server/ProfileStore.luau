@@ -119,20 +119,10 @@ local function withRetry(label: string, fn: () -> any): (boolean, any)
 	return false, nil
 end
 
--- Configures the store and starts the auto-save loop + BindToClose handler.
--- Safe to call once at boot; subsequent calls only refresh configuration.
-function ProfileStore.setup(storeName: string, factory: () -> ProfileData)
-	dataStore = DataStoreService:GetDataStore(storeName)
-	defaultFactory = factory
-
-	if started then
-		return
-	end
-	started = true
-
-	-- Auto-save loop: periodically persist every active profile (which also
-	-- refreshes its session-lock heartbeat). Snapshot the profiles first so a
-	-- concurrent release (PlayerRemoving) can't mutate the set mid-iteration.
+-- Auto-save loop: periodically persist every active profile (which also
+-- refreshes its session-lock heartbeat). Snapshot the profiles first so a
+-- concurrent release (PlayerRemoving) can't mutate the set mid-iteration.
+local function startAutoSave()
 	task.spawn(function()
 		while true do
 			task.wait(Constants.AUTO_SAVE_INTERVAL)
@@ -145,9 +135,11 @@ function ProfileStore.setup(storeName: string, factory: () -> ProfileData)
 			end
 		end
 	end)
+end
 
-	-- BindToClose: final-save and unlock every active profile before the
-	-- server dies. Roblox grants up to 30s here; we wait for all releases.
+-- BindToClose: final-save and unlock every active profile before the
+-- server dies. Roblox grants up to 30s here; we wait for all releases.
+local function bindCloseHandler()
 	game:BindToClose(function()
 		local userIds: { number } = {}
 		for userId in active do
@@ -170,6 +162,21 @@ function ProfileStore.setup(storeName: string, factory: () -> ProfileData)
 			task.wait()
 		end
 	end)
+end
+
+-- Configures the store and starts the auto-save loop + BindToClose handler.
+-- Safe to call once at boot; subsequent calls only refresh configuration.
+function ProfileStore.setup(storeName: string, factory: () -> ProfileData)
+	dataStore = DataStoreService:GetDataStore(storeName)
+	defaultFactory = factory
+
+	if started then
+		return
+	end
+	started = true
+
+	startAutoSave()
+	bindCloseHandler()
 end
 
 -- Loads (and session-locks) a player's profile. Returns the Profile on
