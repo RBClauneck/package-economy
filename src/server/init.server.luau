@@ -65,4 +65,11 @@ end
 Players.PlayerAdded:Connect(onPlayerAdded)
 Players.PlayerRemoving:Connect(onPlayerRemoving)
 
-print("[economy] Currency service online with base currencies: coin, copper, silver, gold")
+-- Base currency ids come from CurrencyConfig, their one home, in registry order.
+local baseCurrencyIds: { string } = {}
+for _, definition in CurrencyConfig.all() do
+	if definition.isBase then
+		table.insert(baseCurrencyIds, definition.id)
+	end
+end
+print("[economy] Currency service online with base currencies: " .. table.concat(baseCurrencyIds, ", "))
