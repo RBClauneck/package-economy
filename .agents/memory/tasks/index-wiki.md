@@ -42,3 +42,21 @@ rules, so every package is mapped, documented, and structured the same way.
 - Landed: `wiki/API.md` → `wiki/information/api.md`, `wiki/information/installation.md`; links updated.
 - Left: the refactor, the index tree, and the release.
 - Next task depends on: the `wiki/information/` paths, which the index lists.
+
+### Task 3 — refactor/code-structure
+
+- Landed:
+  - `.agents/memory/decisions/code-audit.md`, the code structure audit and plan.
+  - `src/server/EconomyAPI.luau`, the central public API module; `src/server/EconomyProvider.luau` is now a
+    thin forwarder that returns it. `EconomyAPI` re-exports its types and adds `currencyExists`.
+  - `ProfileStore`: one home for the lock ownership rule (`isHeldByAnotherServer`).
+  - `ProfileStore`: `setup` split into `startAutoSave` and `bindCloseHandler`.
+  - `CurrencyService`: pure `computeBalance` extracted from `applyDelta`.
+  - `WalletGui`: `createRow` and `matchesQuery` extracted from `mount`.
+  - `init.server`: boot log derives base currency ids from `CurrencyConfig`.
+  - `wiki/information/api.md` and `README.md` name `EconomyAPI` as the entry point.
+- Left: the rest of the `WalletGui.mount` split (panel, controls, launcher builders); replacing the `sign` flag in
+  `applyDelta`; the bootstrap keeps requiring `CurrencyService` for session lifecycle; `AGENTS.md` still names
+  `EconomyProvider` (needs the owner's approval to edit).
+- Next task depends on: the new paths `src/server/EconomyAPI.luau` and `.agents/memory/decisions/code-audit.md`,
+  which the index lists.

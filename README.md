@@ -6,7 +6,7 @@ It is built with a secure, exploit-proof architecture, utilizing modern state sy
 
 ## 🌟 Key Features
 
-* **Single Entry Point for Server Callers:** `EconomyProvider` (`src/server/EconomyProvider.luau`) is the one file trusted server modules (e.g., Market, Trading) require — a thin facade over the library's internals, so callers never reach into `CurrencyService`, `ProfileStore`, or `Replication` directly.
+* **Single Entry Point for Server Callers:** `EconomyAPI` (`src/server/EconomyAPI.luau`) is the one file trusted server modules (e.g., Market, Trading) require — a thin facade over the library's internals, so callers never reach into `CurrencyService`, `ProfileStore`, or `Replication` directly. The former entry module, `EconomyProvider`, remains as a thin forwarder to `EconomyAPI` so existing requires keep working.
 * **In-House Persistence & State Sync:** Ships its own dependency-free stack — a **Custom Session-Locked DataStore Wrapper** (`ProfileStore`) for safe DataStore session locking, auto-save, and `BindToClose` durability, plus **Standard Roblox RemoteEvents** (`WalletSyncEvent`) for robust one-way (Server-to-Client) state synchronization.
 * **Read-Only Client Separation:** Strict boundaries where the client side is designed to be purely read-only, existing solely to observe state changes and update the GUI.
 * **Rojo Integration:** Fully configured with a `default.project.json` to automatically route modules to their correct Roblox DataModel locations (`ServerScriptService`, `StarterPlayerScripts`, and `ReplicatedStorage`).
@@ -15,7 +15,7 @@ It is built with a secure, exploit-proof architecture, utilizing modern state sy
 
 The repository is organized to support a modular and secure workflow:
 
-* **`src/server/`** — Contains `EconomyProvider`, the single entry point trusted server modules require, plus its internals: the custom session-locked `ProfileStore` (DataStore wrapper), the `Replication` RemoteEvent layer, `Validation`, and `CurrencyService`.
+* **`src/server/`** — Contains `EconomyAPI`, the single entry point trusted server modules require, plus its internals: the custom session-locked `ProfileStore` (DataStore wrapper), the `Replication` RemoteEvent layer, `Validation`, and `CurrencyService`.
 * **`src/client/`** — Contains frontend logic exclusively for reading synced data (received over the `WalletSyncEvent` RemoteEvent) and triggering UI updates.
 * **`src/shared/`** — Contains shared resources acting as a bridge between the server and client, such as Constants, Types, Configs, and RemoteEvent definitions.
 * **`aftman.toml`** — Manages cross-platform toolchains to ensure consistent versions of tools like Rojo (`rojo-rbx/rojo@7.7.0-rc.1`) across the entire team and CI/CD pipelines.
@@ -34,14 +34,14 @@ and `gold` — and supports registering additional **custom currencies** at boot
   CurrencyConfig.register({ id = "gem", displayName = "Gem", max = 1_000_000 })
   ```
 
-* **Mutate balances** from any trusted server module via `EconomyProvider`
-  (`src/server/EconomyProvider.luau`); every call is validated against NaN,
+* **Mutate balances** from any trusted server module via `EconomyAPI`
+  (`src/server/EconomyAPI.luau`); every call is validated against NaN,
   infinities, negatives, non-integers, overflow and the per-currency ceiling:
 
   ```lua
-  local EconomyProvider = require(ServerScriptService.Server.EconomyProvider)
-  EconomyProvider.addMoney(userId, "gold", 50)
-  EconomyProvider.minusMoney(userId, "coin", 10)
+  local EconomyAPI = require(ServerScriptService.Server.EconomyAPI)
+  EconomyAPI.addMoney(userId, "gold", 50)
+  EconomyAPI.minusMoney(userId, "coin", 10)
   ```
 
 * **Read balances on the client** through the read-only
