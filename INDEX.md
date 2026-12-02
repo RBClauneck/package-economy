@@ -51,7 +51,7 @@ for the general client zero-trust guidance this follows.
 
 | Path | Purpose |
 |---|---|
-| wiki/API.md | Self-contained API reference for consumers vendoring this library. |
+| wiki/information/api.md | Self-contained API reference for consumers vendoring this library. |
 | wiki/logs/INDEX.md | Release log index: one row per version. |
 | wiki/logs/0/1/0/CHANGELOG.md | Release notes for 0.1.0. |
 
