@@ -79,6 +79,24 @@ function CurrencyService.getWallet(userId: number): Wallet?
 	return if session then session.wallet else nil
 end
 
+-- Pure: validates `amount`, applies it to `current` with `sign` (+1 add,
+-- -1 subtract), and validates the result against `max`. Returns the new
+-- balance, or nil and the failure reason. Touches no state.
+local function computeBalance(current: number, amount: number, sign: number, max: number): (number?, string?)
+	local amountOk, amountReason = Validation.checkAmount(amount)
+	if not amountOk then
+		return nil, amountReason
+	end
+
+	local result = current + (sign * amount)
+
+	local resultOk, resultReason = Validation.checkResult(result, max)
+	if not resultOk then
+		return nil, resultReason
+	end
+	return result, nil
+end
+
 -- Internal: applies a signed delta to a balance after full validation, then
 -- replicates. `sign` is +1 for add, -1 for subtract. The mutated wallet is the
 -- same table held by the Profile, so ProfileStore persists it automatically.
@@ -93,17 +111,10 @@ local function applyDelta(userId: number, currency: CurrencyId, amount: number, 
 		return { ok = false, reason = string.format("unknown currency '%s'", tostring(currency)) }
 	end
 
-	local amountOk, amountReason = Validation.checkAmount(amount)
-	if not amountOk then
-		return { ok = false, reason = amountReason }
-	end
-
 	local current = session.wallet[currency] or definition.default
-	local result = current + (sign * amount)
-
-	local resultOk, resultReason = Validation.checkResult(result, definition.max)
-	if not resultOk then
-		return { ok = false, reason = resultReason }
+	local result, reason = computeBalance(current, amount, sign, definition.max)
+	if result == nil then
+		return { ok = false, reason = reason }
 	end
 
 	-- Step 2: authoritative in-memory mutation (also updates Profile.data.wallet,
