@@ -58,6 +58,54 @@ type Row = {
 	balanceLabel: TextLabel,
 }
 
+-- Builds one currency row (name + live balance) under `parent` and returns
+-- its handle.
+local function createRow(definition: CurrencyDefinition, parent: Instance): Row
+	local frame = Instance.new("Frame")
+	frame.Name = definition.id
+	frame.Size = UDim2.new(1, -8, 0, ROW_HEIGHT)
+	frame.BackgroundColor3 = COLOR_ROW
+	frame.BorderSizePixel = 0
+	frame.Parent = parent
+	corner(frame, 6)
+
+	local rowPad = Instance.new("UIPadding")
+	rowPad.PaddingLeft = UDim.new(0, 10)
+	rowPad.PaddingRight = UDim.new(0, 10)
+	rowPad.Parent = frame
+
+	local nameLabel = Instance.new("TextLabel")
+	nameLabel.Size = UDim2.new(0.6, 0, 1, 0)
+	nameLabel.BackgroundTransparency = 1
+	nameLabel.Font = Enum.Font.GothamMedium
+	nameLabel.TextSize = 14
+	nameLabel.TextColor3 = COLOR_TEXT
+	nameLabel.TextXAlignment = Enum.TextXAlignment.Left
+	nameLabel.Text = definition.displayName
+	nameLabel.Parent = frame
+
+	local balanceLabel = Instance.new("TextLabel")
+	balanceLabel.Size = UDim2.new(0.4, 0, 1, 0)
+	balanceLabel.Position = UDim2.fromScale(0.6, 0)
+	balanceLabel.BackgroundTransparency = 1
+	balanceLabel.Font = Enum.Font.GothamBold
+	balanceLabel.TextSize = 14
+	balanceLabel.TextColor3 = COLOR_TEXT
+	balanceLabel.TextXAlignment = Enum.TextXAlignment.Right
+	balanceLabel.Text = formatNumber(WalletController.getBalance(definition.id))
+	balanceLabel.Parent = frame
+
+	return { definition = definition, frame = frame, balanceLabel = balanceLabel }
+end
+
+-- Pure: true when `definition` matches the lower-cased search `query` by
+-- display name or id. An empty query matches everything.
+local function matchesQuery(definition: CurrencyDefinition, query: string): boolean
+	return query == ""
+		or string.find(string.lower(definition.displayName), query, 1, true) ~= nil
+		or string.find(definition.id, query, 1, true) ~= nil
+end
+
 -- Builds the whole panel and wires search, sort and live balance updates.
 -- Returns the ScreenGui so callers can keep or destroy it.
 function WalletGui.mount(): ScreenGui
@@ -210,41 +258,7 @@ function WalletGui.mount(): ScreenGui
 	local rowById: { [CurrencyId]: Row } = {}
 
 	for _, definition in CurrencyConfig.all() do
-		local frame = Instance.new("Frame")
-		frame.Name = definition.id
-		frame.Size = UDim2.new(1, -8, 0, ROW_HEIGHT)
-		frame.BackgroundColor3 = COLOR_ROW
-		frame.BorderSizePixel = 0
-		frame.Parent = scroller
-		corner(frame, 6)
-
-		local rowPad = Instance.new("UIPadding")
-		rowPad.PaddingLeft = UDim.new(0, 10)
-		rowPad.PaddingRight = UDim.new(0, 10)
-		rowPad.Parent = frame
-
-		local nameLabel = Instance.new("TextLabel")
-		nameLabel.Size = UDim2.new(0.6, 0, 1, 0)
-		nameLabel.BackgroundTransparency = 1
-		nameLabel.Font = Enum.Font.GothamMedium
-		nameLabel.TextSize = 14
-		nameLabel.TextColor3 = COLOR_TEXT
-		nameLabel.TextXAlignment = Enum.TextXAlignment.Left
-		nameLabel.Text = definition.displayName
-		nameLabel.Parent = frame
-
-		local balanceLabel = Instance.new("TextLabel")
-		balanceLabel.Size = UDim2.new(0.4, 0, 1, 0)
-		balanceLabel.Position = UDim2.fromScale(0.6, 0)
-		balanceLabel.BackgroundTransparency = 1
-		balanceLabel.Font = Enum.Font.GothamBold
-		balanceLabel.TextSize = 14
-		balanceLabel.TextColor3 = COLOR_TEXT
-		balanceLabel.TextXAlignment = Enum.TextXAlignment.Right
-		balanceLabel.Text = formatNumber(WalletController.getBalance(definition.id))
-		balanceLabel.Parent = frame
-
-		local row: Row = { definition = definition, frame = frame, balanceLabel = balanceLabel }
+		local row = createRow(definition, scroller)
 		rows[#rows + 1] = row
 		rowById[definition.id] = row
 	end
@@ -258,10 +272,7 @@ function WalletGui.mount(): ScreenGui
 	local function refresh()
 		local visible: { Row } = {}
 		for _, row in rows do
-			local def = row.definition
-			local matches = query == ""
-				or string.find(string.lower(def.displayName), query, 1, true) ~= nil
-				or string.find(def.id, query, 1, true) ~= nil
+			local matches = matchesQuery(row.definition, query)
 			row.frame.Visible = matches
 			if matches then
 				visible[#visible + 1] = row
