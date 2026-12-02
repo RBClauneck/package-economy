@@ -13,6 +13,7 @@ below.
 | INDEX.md | This file: the repository map. |
 | default.project.json | Rojo project file mapping `src/{shared,server,client}` into the Roblox DataModel. |
 | aftman.toml | Pinned toolchain versions (Rojo) for local and CI builds. |
+| wally.toml | Wally package metadata and the package version. |
 | .gitignore | Files and directories excluded from version control. |
 
 ## src/server/ — Server-Authoritative Economy Core
